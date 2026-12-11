@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f">
+<title>AI Football Predictor</title>
+<meta name="description" content="Daily football fixtures, algorithm-based probability estimates and results tracking.">
+<style>
+:root{--bg:#07111f;--panel:#101e30;--panel2:#14253a;--text:#edf4ff;--muted:#9fb0c6;--line:#263a52;--green:#49df9a;--gold:#f6c66b;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0%,#142c43 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+.wrap{max-width:1120px;margin:auto;padding:24px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#20c982,#087a60);display:grid;place-items:center;font-size:24px}
+h1{font-size:clamp(24px,4vw,34px);margin:0;letter-spacing:-1px}.sub{color:var(--muted);margin:3px 0 0}.updated{color:var(--muted);font-size:12px}
+.hero{margin:28px 0 20px;padding:26px;border:1px solid #28445b;border-radius:22px;background:linear-gradient(120deg,#112b40,#102033 65%,#123b36)}
+.hero h2{font-size:clamp(22px,4vw,32px);margin:0 0 8px}.hero p{color:#c2d2e4;max-width:700px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px}.stat{padding:16px}.stat strong{display:block;font-size:25px}.stat span{font-size:12px;color:var(--muted)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:22px 0}.toolbar input,.toolbar select{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:11px 13px;border-radius:11px;min-height:42px}.toolbar input{flex:1;min-width:190px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:9px 13px;border-radius:999px;cursor:pointer}.tab.active{background:#174d3c;color:#c7ffe3;border-color:#287a5b}
+.sectionhead{display:flex;justify-content:space-between;align-items:end;margin:24px 0 12px}.sectionhead h2{font-size:19px;margin:0}.sectionhead span{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.card{padding:16px}.league{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--green);font-weight:700}.match{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 15px}.teams{font-weight:700;font-size:16px}.vs{color:var(--muted);font-size:12px;white-space:nowrap}.meta{color:var(--muted);font-size:12px}.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.pick{background:var(--panel2);padding:9px;border-radius:10px;text-align:center}.pick b{display:block;font-size:17px}.pick small{font-size:10px;color:var(--muted)}
+.tag{display:inline-block;padding:4px 8px;border-radius:999px;background:#183d34;color:#aaffd2;font-size:11px}.tag.mid{background:#44391f;color:#ffe0a1}.tag.low{background:#402b32;color:#ffb4b4}
+.empty{padding:35px;text-align:center;border:1px dashed var(--line);border-radius:16px;color:var(--muted);grid-column:1/-1}
+footer{margin-top:35px;border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font-size:12px}
+.notice{border-left:3px solid var(--gold);padding:10px 13px;background:#2b261b;color:#f7dfae;border-radius:8px;font-size:12px;margin-top:15px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:21px}.hero{padding:20px}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="logo">⚽</div><div><h1>AI Football Predictor</h1><p class="sub">Fixtures • Algorithm analysis • Results</p></div></div><div class="updated" id="updated">Loading latest data…</div></header>
+<section class="hero"><h2>Make every match count.</h2><p>Explore upcoming football fixtures with transparent, statistics-based probability estimates. Predictions are refreshed automatically when the data pipeline runs.</p></section>
+<section class="stats"><div class="stat"><strong id="matchCount">—</strong><span>Upcoming matches</span></div><div class="stat"><strong id="highCount">—</strong><span>Higher-confidence estimates</span></div><div class="stat"><strong id="resultCount">—</strong><span>Recent completed matches</span></div></section>
+<div class="toolbar"><input id="search" placeholder="Search a team or competition…"><select id="league"><option value="">All competitions</option></select><div class="tabs"><button class="tab active" data-view="upcoming">Upcoming</button><button class="tab" data-view="results">Recent results</button></div></div>
+<div class="sectionhead"><h2 id="heading">Upcoming predictions</h2><span id="countLabel"></span></div>
+<section class="grid" id="matches"><div class="empty">Loading match data…</div></section>
+<div class="notice">Probability estimates are not guarantees. Football is unpredictable; use this information for analysis, not as a promise of betting returns.</div>
+<footer><b>AI Football Predictor</b> · Automatically generated analysis. Data availability depends on the connected football-data provider. <span id="source"></span></footer>
+</main>
+<script>
+let allData={matches:[],results:[]}, view="upcoming";
+const $=id=>document.getElementById(id);
+function pct(v){return Number.isFinite(v)?Math.round(v*100)+"%":"—"}
+function confidence(p){return p>=.68?"Higher estimate":p>=.55?"Moderate estimate":"Lower estimate"}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+ const q=$("search").value.toLowerCase(), league=$("league").value;
+ const items=(view==="upcoming"?allData.matches:allData.results).filter(m=>(!league||m.competition===league)&&(!q||(`${m.home} ${m.away} ${m.competition}`).toLowerCase().includes(q)));
+ $("heading").textContent=view==="upcoming"?"Upcoming predictions":"Recent results";
+ $("countLabel").textContent=items.length+" matches";
+ $("matches").innerHTML=items.length?items.map(m=>{
+  const date=new Date(m.utcDate), dateText=isNaN(date)?"Time TBC":date.toLocaleString([], {weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const score=m.score?`<b>${safe(m.score)}</b>`:"<span class='vs'>VS</span>";
+  const p=m.probabilities||{};
+  const top=Math.max(p.home||0,p.draw||0,p.away||0), cls=top>=.68?"":top>=.55?"mid":"low";
+  return `<article class="card"><div class="league">${safe(m.competition||"Football")} · ${safe(m.status||"SCHEDULED")}</div><div class="match"><div><div class="teams">${safe(m.home)}</div><div class="meta">Home</div></div>${score}<div style="text-align:right"><div class="teams">${safe(m.away)}</div><div class="meta">Away</div></div></div><div class="meta">${dateText}</div>${view==="upcoming"?`<div style="margin-top:12px"><span class="tag ${cls}">${confidence(top)} · ${pct(top)}</span></div><div class="picks"><div class="pick"><b>${pct(p.home)}</b><small>HOME WIN</small></div><div class="pick"><b>${pct(p.draw)}</b><small>DRAW</small></div><div class="pick"><b>${pct(p.away)}</b><small>AWAY WIN</small></div></div><div class="picks"><div class="pick"><b>${pct(p.over15)}</b><small>OVER 1.5</small></div><div class="pick"><b>${pct(p.over25)}</b><small>OVER 2.5</small></div><div class="pick"><b>${pct(p.btts)}</b><small>BTTS YES</small></div></div>`:`<div style="margin-top:12px" class="tag">${safe(m.resultLabel||"Full time")}</div>`}</article>`;
+ }).join(""):`<div class="empty">No matches found for this view. Try another competition or check back after the next automatic update.</div>`;
+}
+async function init(){
+ try{
+  const r=await fetch("./data/predictions.json?ts="+Date.now());if(!r.ok)throw Error("No data file yet");allData=await r.json();
+  $("updated").textContent="Updated: "+(allData.generatedAt?new Date(allData.generatedAt).toLocaleString():"not available");
+  $("matchCount").textContent=allData.matches?.length??0;
+  $("highCount").textContent=(allData.matches||[]).filter(m=>Math.max(m.probabilities?.home||0,m.probabilities?.draw||0,m.probabilities?.away||0)>=.68).length;
+  $("resultCount").textContent=allData.results?.length??0;
+  $("source").textContent=allData.provider?" Data: "+allData.provider:"";
+  [...new Set((allData.matches||[]).map(m=>m.competition).filter(Boolean))].sort().forEach(x=>{let o=document.createElement("option");o.value=x;o.textContent=x;$("league").append(o)});
+  render();
+ }catch(e){$("matches").innerHTML='<div class="empty">The first automatic data update has not run yet. Follow the setup guide to add your API key and run the workflow.</div>';$("updated").textContent="Waiting for first update";}
+}
+$("search").addEventListener("input",render);$("league").addEventListener("change",render);
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");view=b.dataset.view;render()}));
+init();
+</script></body></html>
